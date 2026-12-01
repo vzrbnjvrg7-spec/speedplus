@@ -216,15 +216,16 @@ a.btn{text-decoration:none;text-align:center;display:block;padding:8px 11px;}
 </head>
 <body>
 <div id="onboard" class="overlay">
-  <div class="panel">
-    <h1>Speed<span class="plus">+</span></h1>
-    <p>GPS speed, trip meters, odometer &amp; tilt. Pick a GPS mode first.</p>
-    <div class="choice" id="sampleChoice">
-      <button data-mode="basic"><span>Basic</span><small>Power saving · lower accuracy, ~1 Hz updates</small></button>
-      <button data-mode="accurate" class="sel"><span>Most Accurate</span><small>High power use · best speed &amp; fix details</small></button>
+    <div class="panel">
+      <h1>Speed<span class="plus">+</span></h1>
+      <p style="font-size:11px; opacity:.5; margin-top:-8px; text-align:center">v1.8</p>
+      <p>GPS speed, trip meters, odometer &amp; tilt. Pick a GPS mode first.</p>
+      <div class="choice" id="sampleChoice">
+        <button data-mode="basic"><span>Basic</span><small>Power saving · lower accuracy, ~1 Hz updates</small></button>
+        <button data-mode="accurate" class="sel"><span>Most Accurate</span><small>High power use · best speed &amp; fix details</small></button>
+      </div>
+      <button id="startBtn" class="cta">Enable Sensors &amp; Start</button>
     </div>
-    <button id="startBtn" class="cta">Enable Sensors &amp; Start</button>
-  </div>
 </div>
 
 <!-- v1.5: compass calibration overlay commented out (compass removed, may return)
