@@ -522,8 +522,7 @@ a.btn{text-decoration:none;text-align:center;display:block;padding:8px 11px;}
 <script>
 // v2.0 Diagnostic: Global touch logger
 document.addEventListener("pointerdown", (e) => {
-  console.log("Touch detected at:", e.clientX, e.clientY);
-  // alert("Touch detected!"); // Uncomment this if console is not available
+  alert("Touch detected at: " + e.clientX + ", " + e.clientY);
 }, true);
 
 "use strict";
