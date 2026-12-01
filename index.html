@@ -969,21 +969,23 @@ $("startBtn").onclick=async()=>{ $("onboard").classList.add("hidden"); store.set
   const ok=await enableSensors(); if(!ok) $("sensorBtn").classList.remove("hidden");
   startGps(); };
 
-// buildRose(); // v1.5: compass off — restore with the commented-out buildRose()
-applyTheme(); applyFont(); applyUnit(); applyCoordFmt(); updateLimitBtns();
-document.querySelectorAll(".gps-mode-btn").forEach(b=>b.textContent=S.sampling==="accurate"?"Accurate":"Basic");
-setPage(page); // restore last view
-document.querySelectorAll("#sampleChoice button").forEach(b=>b.classList.toggle("sel",b.dataset.mode===S.sampling));
-if(store.get("started",0)) $("startBtn").textContent="Resume";
-$("varioToggleBtn").textContent="Beeps: "+(S.vario.on?"On":"Off");
-$("varioToggleBtn").classList.toggle("primary",S.vario.on);
-$("varioAlarmBtn").textContent="Alarm: "+S.vario.thr.toFixed(1)+" m/s";
-$("varioSinkBtn").textContent=S.vario.sink?"Alarm: sink only":"Alarm: both";
-$("varioSinkBtn").classList.toggle("primary",S.vario.sink);
-$("varioVol").value=S.vario.vol;
-$("varioMuteBtn").textContent=S.muted?"M U T E D":"M U T E"; // default muted
-$("varioMuteBtn").classList.toggle("on",S.muted);
-fallTag("Idle","ok"); renderFallLast(); tareUI(); renderVario();
+// Use DOMContentLoaded to ensure the UI is ready before executing initialization
+document.addEventListener("DOMContentLoaded", () => {
+  applyTheme(); applyFont(); applyUnit(); applyCoordFmt(); updateLimitBtns();
+  document.querySelectorAll(".gps-mode-btn").forEach(b=>b.textContent=S.sampling==="accurate"?"Accurate":"Basic");
+  setPage(page); // restore last view
+  document.querySelectorAll("#sampleChoice button").forEach(b=>b.classList.toggle("sel",b.dataset.mode===S.sampling));
+  if(store.get("started",0)) $("startBtn").textContent="Resume";
+  $("varioToggleBtn").textContent="Beeps: "+(S.vario.on?"On":"Off");
+  $("varioToggleBtn").classList.toggle("primary",S.vario.on);
+  $("varioAlarmBtn").textContent="Alarm: "+S.vario.thr.toFixed(1)+" m/s";
+  $("varioSinkBtn").textContent=S.vario.sink?"Alarm: sink only":"Alarm: both";
+  $("varioSinkBtn").classList.toggle("primary",S.vario.sink);
+  $("varioVol").value=S.vario.vol;
+  $("varioMuteBtn").textContent=S.muted?"M U T E D":"M U T E"; // default muted
+  $("varioMuteBtn").classList.toggle("on",S.muted);
+  fallTag("Idle","ok"); renderFallLast(); tareUI(); renderVario();
+});
 document.addEventListener("pointerdown",()=>ensureAudio()); // arm audio on first touch (iOS gesture rule) — alarm must be able to sound
 </script>
 </body>
