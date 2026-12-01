@@ -515,41 +515,32 @@ a.btn{text-decoration:none;text-align:center;display:block;padding:8px 11px;}
 "use strict";
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem("sp_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sp_"+k,JSON.stringify(v))}catch(e){}}};
-const C=299792458, SOUND=340.29; // m/s: speed of light, speed of sound @15C sea level
-const MI=1609.344;
-const UNITS={mph:{label:"MPH",perM:3600/MI,dec:1},kph:{label:"KPH",perM:3.6,dec:1},ms:{label:"m/s",perM:1,dec:2},c:{label:"% c"},mach:{label:"Mach"}};
-const SUP={"-":"⁻","0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹"};
-const sup=n=>String(n).split("").map(c=>SUP[c]||c).join("");
-function sciPct(x){ if(!isFinite(x)||x===0) return "0"; const e=Math.floor(Math.log10(x)); return (x/Math.pow(10,e)).toFixed(2)+"×10"+sup(e); }
-function fmtSpeed(mps,u){ if(u==="c") return sciPct(mps/C*100); if(u==="mach") return (mps/SOUND).toFixed(2); const f=UNITS[u]; return (mps*f.perM).toFixed(f.dec); }
-function fmtDist(m,u){ const mi=u==="mph"; return (mi?m/MI:m/1e3).toFixed(2)+" "+(mi?"mi":"km"); }
-function fmtDur(ms){ const s=Math.max(0,Math.floor(ms/1e3)); return [s/3600|0,(s/60|0)%60,s%60].map(n=>String(n).padStart(2,"0")).join(":"); }
-function fmtDMS(v,ns){ const a=Math.abs(v),d=a|0,m=(a-d)*60|0,s=((a-d)*60-m)*60; return d+"°"+String(m).padStart(2,"0")+"'"+s.toFixed(1)+"″ "+(v>=0?ns[0]:ns[1]); }
-function fmtCoord(v,ns){ return S.coordFmt==="dms"?fmtDMS(v,ns):v.toFixed(5); }
-function screenAngle(){ try{ if(screen.orientation&&screen.orientation.angle!=null) return ((screen.orientation.angle%360)+360)%360; }catch(e){} return ((window.orientation||0)%360+360)%360; }
-const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
-// write a value to every element bound to key k (duplicated across swipe pages)
-function put(k,v){ const el=$(k); if(el) el.textContent=v; document.querySelectorAll('[data-bind="'+k+'"]').forEach(n=>n.textContent=v); }
-
-/* ---------- state ---------- */
 const S={
-  muted:true, // session-only (never persisted — safety). Default MUTE: no Music interruption until user unmutes
+  muted:true,
   unit:store.get("unit","mph"),
   theme:store.get("theme",matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"),
   fontScale:store.get("font",1),
   coordFmt:store.get("coord","dd"),
   sampling:store.get("sampling","accurate"),
-  odoBase:store.get("odoBase",0),   // meters, user-set reference
-  odoAcc:store.get("odoAcc",0),     // meters, accumulated distance
-  limitMps:store.get("limit",null), // m/s, speed-limit warning (unit-independent)
+  odoBase:parseFloat(store.get("odoBase",0))||0,
+  odoAcc:parseFloat(store.get("odoAcc",0))||0,
+  limitMps:store.get("limit",null)==null?null:parseFloat(store.get("limit")),
   trip:{active:false,startTs:0,lastTs:0,distM:0,moveMs:0,idleMs:0,maxMps:0,moving:false,pendTarget:null,pendTs:0},
   gps:{lat:null,lon:null,acc:null,alt:null,altAcc:null,speed:0,heading:null,ts:0},
-  // compass:{on:false,heading:null,samples:[],state:"off",lastPrompt:0,unstSince:0,ignoreUntil:0,gpsH:[],absSeen:false}, // v1.5: compass off (drift) — restore when it returns
-  compass:{on:false}, // v1.5 stub: keeps S.compass defined so nothing crashes while compass code is commented out
-  tilt:{on:false,pitch:0,roll:0,offP:store.get("tareP",0),offR:store.get("tareR",0)}, // off* = tare baseline (raw degrees)
-   vario:{on:store.get("varioOn",false),thr:store.get("varioThr",2.0),sink:store.get("varioSink",false),vol:store.get("varioVol",60),vs:0,lastAlt:null,lastT:0,peakBuf:[],netM:0,alarm:false},
-   fall:{state:"idle",t0:0,vEst:0,dEst:0,lowT:0,highT:0,noImpact:false,lastEvent:null},
+  compass:{on:false},
+  tilt:{on:false,pitch:0,roll:0,offP:parseFloat(store.get("tareP",0))||0,offR:parseFloat(store.get("tareR",0))||0},
+  vario:{on:store.get("varioOn",false),thr:parseFloat(store.get("varioThr",2.0))||2.0,sink:store.get("varioSink",false),vol:parseFloat(store.get("varioVol",60))||60,vs:0,lastAlt:null,lastT:0,peakBuf:[],netM:0,alarm:false},
+  fall:{state:"idle",t0:0,vEst:0,dEst:0,lowT:0,highT:0,noImpact:false,lastEvent:null},
 };
+const els={
+  get(id){ return this._cache[id] || (this._cache[id] = $(id)); },
+  _cache:{}
+};
+function put(k,v){ 
+  const el=els.get(k); 
+  if(el) el.textContent=v; 
+  document.querySelectorAll('[data-bind="'+k+'"]').forEach(n=>n.textContent=v); 
+}
 
 /* ---------- theme / unit / font prefs ---------- */
 function applyTheme(){ document.documentElement.dataset.theme=S.theme; $("themeBtn").textContent=S.theme==="dark"?"☀️":"🌙"; }
@@ -658,9 +649,26 @@ let odoLen=-1;
 const odoValue=()=>(S.odoBase+S.odoAcc)/(S.unit==="mph"?MI:1e3);
 function buildOdo(){ const str=Math.max(0,odoValue()).toFixed(1), ip=str.split(".")[0];
   if(ip.length===odoLen){ renderOdo(); return; } odoLen=ip.length;
-  let h=""; for(let i=0;i<ip.length;i++) h+='<div class="odo-digit"><div class="odo-strip">'+[0,1,2,3,4,5,6,7,8,9].map(n=>`<span>${n}</span>`).join("")+"</div></div>";
-  h+='<div class="odo-digit frac" id="odoFrac">.0</div>';
-  $("odoDigits").innerHTML=h; renderOdo(); }
+  const frag=document.createDocumentFragment();
+  for(let i=0;i<ip.length;i++){
+    const dig=document.createElement("div");
+    dig.className="odo-digit";
+    const strip=document.createElement("div");
+    strip.className="odo-strip";
+    [0,1,2,3,4,5,6,7,8,9].forEach(n=>{
+      const s=document.createElement("span");
+      s.textContent=n;
+      strip.appendChild(s);
+    });
+    dig.appendChild(strip);
+    frag.appendChild(dig);
+  }
+  const frac=document.createElement("div");
+  frac.className="odo-digit frac";
+  frac.id="odoFrac";
+  frac.textContent=".0";
+  frag.appendChild(frac);
+  $("odoDigits").appendChild(frag); }
 function renderOdo(){ const str=Math.max(0,odoValue()).toFixed(1), ip=str.split(".")[0];
   if(ip.length!==odoLen){ buildOdo(); return; }
   const strips=$("odoDigits").querySelectorAll(".odo-strip");
@@ -675,9 +683,21 @@ function renderSpeed(){ const g=S.gps, fresh=g.ts&&Date.now()-g.ts<4e3;
   const txt=fmtSpeed(dispSp,S.unit);
   document.querySelectorAll(".speed-val").forEach(n=>{ n.textContent=txt; n.classList.toggle("over",S.limitMps!=null&&dispSp>S.limitMps); });
   const others=S.unit==="mph"?["kph","ms"]:S.unit==="kph"?["mph","ms"]:S.unit==="ms"?["mph","kph"]:["mph","kph"];
-  let sub=others.map(u=>`<b>${fmtSpeed(dispSp,u)}</b> ${UNITS[u].label}`).join(" · ");
-  if(S.limitMps!=null&&dispSp>S.limitMps) sub+=` · <b class="over">+${fmtSpeed(dispSp-S.limitMps,S.unit)} ${UNITS[S.unit].label} over</b>`;
-  document.querySelectorAll(".speed-sub-box").forEach(n=>n.innerHTML=sub); }
+  
+  const subFrag=document.createDocumentFragment();
+  others.forEach((u, i) => {
+    const b=document.createElement("b");
+    b.textContent=fmtSpeed(dispSp,u);
+    subFrag.appendChild(b);
+    subFrag.appendChild(document.createTextNode(" "+UNITS[u].label + (i<others.length-1 ? " · " : "")));
+  });
+  if(S.limitMps!=null&&dispSp>S.limitMps){
+    const b=document.createElement("b");
+    b.className="over";
+    b.textContent=" +"+fmtSpeed(dispSp-S.limitMps,S.unit)+" "+UNITS[S.unit].label+" over";
+    subFrag.appendChild(b);
+  }
+  document.querySelectorAll(".speed-sub-box").forEach(n=>{ n.textContent=""; n.appendChild(subFrag.cloneNode(true)); }); }
 function renderLocation(){ const g=S.gps;
   if(g.lat==null){ put("latVal","—"); put("lonVal","—"); return; }
   put("latVal",fmtCoord(g.lat,["N","S"])); put("lonVal",fmtCoord(g.lon,["E","W"]));
