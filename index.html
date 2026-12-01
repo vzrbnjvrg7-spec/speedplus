@@ -217,8 +217,7 @@ a.btn{text-decoration:none;text-align:center;display:block;padding:8px 11px;}
 <body>
 <div id="onboard" class="overlay">
     <div class="panel">
-      <h1>Speed<span class="plus">+</span></h1>
-      <p style="font-size:11px; opacity:.5; margin-top:-8px; text-align:center">v1.8</p>
+      <h1>Speed<span class="plus">+</span> <span style="font-size:16px; opacity:.5; vertical-align:middle">v1.8</span></h1>
       <p>GPS speed, trip meters, odometer &amp; tilt. Pick a GPS mode first.</p>
       <div class="choice" id="sampleChoice">
         <button data-mode="basic"><span>Basic</span><small>Power saving · lower accuracy, ~1 Hz updates</small></button>
@@ -545,9 +544,9 @@ function put(k,v){
 
 /* ---------- theme / unit / font prefs ---------- */
 function applyTheme(){ document.documentElement.dataset.theme=S.theme; $("themeBtn").textContent=S.theme==="dark"?"☀️":"🌙"; }
-function applyUnit(){ $("unitSel").value=S.unit; document.querySelectorAll(".speed-unit-lbl").forEach(n=>n.textContent=UNITS[S.unit].label); $("odoLabel").textContent=S.unit==="mph"?"miles":"km"; buildOdo(); updateLimitBtns(); renderSpeed(true); }
+function applyUnit(){ $("unitSel").value=S.unit; document.querySelectorAll(".speed-unit-lbl").forEach(n=>n.textContent=UNITS[S.unit].label); $("odoLabel").textContent=S.unit==="mph"?"miles":"km"; buildOdo(); updateLimitBtns(); if(S.gps.ts) renderSpeed(true); }
 function applyFont(){ document.documentElement.style.setProperty("--font-scale",S.fontScale); } // readout sizes are clamp() × this var
-function applyCoordFmt(){ document.querySelectorAll(".coord-fmt-btn").forEach(b=>b.textContent=S.coordFmt==="dd"?"DMS":"DEC"); renderLocation(); }
+function applyCoordFmt(){ document.querySelectorAll(".coord-fmt-btn").forEach(b=>b.textContent=S.coordFmt==="dd"?"DMS":"DEC"); if(S.gps.lat) renderLocation(); }
 /* ---------- geolocation ---------- */
 let watchId=null;
 const gpsOpts=()=>S.sampling==="accurate"?{enableHighAccuracy:true,maximumAge:0,timeout:15000}:{enableHighAccuracy:false,maximumAge:5000,timeout:20000};
