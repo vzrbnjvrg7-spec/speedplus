@@ -544,9 +544,9 @@ function put(k,v){
 
 /* ---------- theme / unit / font prefs ---------- */
 function applyTheme(){ document.documentElement.dataset.theme=S.theme; $("themeBtn").textContent=S.theme==="dark"?"☀️":"🌙"; }
-function applyUnit(){ $("unitSel").value=S.unit; document.querySelectorAll(".speed-unit-lbl").forEach(n=>n.textContent=UNITS[S.unit].label); $("odoLabel").textContent=S.unit==="mph"?"miles":"km"; buildOdo(); updateLimitBtns(); if(S.gps.ts) renderSpeed(true); }
+function applyUnit(){ $("unitSel").value=S.unit; document.querySelectorAll(".speed-unit-lbl").forEach(n=>n.textContent=UNITS[S.unit].label); $("odoLabel").textContent=S.unit==="mph"?"miles":"km"; buildOdo(); updateLimitBtns(); }
 function applyFont(){ document.documentElement.style.setProperty("--font-scale",S.fontScale); } // readout sizes are clamp() × this var
-function applyCoordFmt(){ document.querySelectorAll(".coord-fmt-btn").forEach(b=>b.textContent=S.coordFmt==="dd"?"DMS":"DEC"); if(S.gps.lat) renderLocation(); }
+function applyCoordFmt(){ document.querySelectorAll(".coord-fmt-btn").forEach(b=>b.textContent=S.coordFmt==="dd"?"DMS":"DEC"); }
 /* ---------- geolocation ---------- */
 let watchId=null;
 const gpsOpts=()=>S.sampling==="accurate"?{enableHighAccuracy:true,maximumAge:0,timeout:15000}:{enableHighAccuracy:false,maximumAge:5000,timeout:20000};
@@ -560,8 +560,9 @@ function hdgUpdate(){ const g=S.gps, now=Date.now(); if(g.lat==null) return;
   hdgBuf.push({t:now,lat:g.lat,lon:g.lon}); while(hdgBuf.length&&now-hdgBuf[0].t>15000) hdgBuf.shift();
   const ref=hdgBuf.find(f=>now-f.t>=4000); let known=false;
   if(ref){ const R=Math.PI/180, dx=(g.lon-ref.lon)*R*Math.cos((g.lat+ref.lat)/2*R)*6371000, dy=(g.lat-ref.lat)*R*6371000;
-    if(Math.hypot(dx,dy)>=8){ const deg=Math.atan2(dx,dy)/R; $("hdgLetter").textContent=HDG_DIRS[(((Math.round(deg/45))%8)+8)%8]; known=true; } }
-  $("hdgLetter").classList.toggle("dim",!known); }
+    if(Math.hypot(dx,dy)>=8){ const deg=Math.atan2(dx,dy)/R; 
+      const el=els.get("hdgLetter"); if(el) el.textContent=HDG_DIRS[(((Math.round(deg/45))%8)+8)%8]; known=true; } }
+  const hl=els.get("hdgLetter"); if(hl) hl.classList.toggle("dim",!known); }
 function onGps(p){ const c=p.coords; S.gps={lat:c.latitude,lon:c.longitude,acc:c.accuracy,alt:c.altitude,altAcc:c.altitudeAccuracy,speed:c.speed==null?0:Math.max(0,c.speed),heading:c.heading,ts:Date.now()}; hdgUpdate(); hideBanner(); tickTrip(Date.now()); tickVario(); }
 function onGpsErr(e){ showBanner(e.code===1?"Location permission denied — allow it in Settings → Safari → Location.":"Waiting for a GPS fix…"); }
 function showBanner(msg){ document.querySelectorAll(".gps-banner-msg").forEach(n=>n.textContent=msg); document.querySelectorAll(".gps-banner").forEach(b=>b.classList.add("show")); }
