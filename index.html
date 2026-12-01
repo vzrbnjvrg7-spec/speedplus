@@ -526,6 +526,40 @@ document.addEventListener("pointerdown", (e) => {
 }, true);
 
 "use strict";
+const MI=1609.344;
+const UNITS={
+  mph:{label:"MPH",conv:1},
+  kph:{label:"KPH",conv:1.609344},
+  ms:{label:"m/s",conv:3.6},
+  c:{label:"% c",conv:299792458},
+  mach:{label:"Mach",conv:343},
+};
+function fmtSpeed(v,u){
+  if(u==="c") return (v/299792458).toExponential(3);
+  if(u==="mach") return (v/343).toFixed(2);
+  const c=UNITS[u].conv;
+  return (v*c).toFixed(u==="ms"?2:1);
+}
+function fmtDist(m,u){
+  const v=u==="mph"?m/MI:m/1e3;
+  return v.toFixed(2)+" "+(u==="mph"?"mi":"km");
+}
+function fmtDur(ms){
+  const s=Math.floor(ms/1000), m=Math.floor(s/60), h=Math.floor(m/60);
+  return [h,m%60,s%60].map(v=>v.toString().padStart(2,"0")).join(":");
+}
+function fmtCoord(v,dir){
+  const abs=Math.abs(v), d=Math.floor(abs), m=Math.floor((abs-d)*60), s=((abs-d-m/60)*3600).toFixed(1);
+  return `${d}°${m}'${s}" ${v>=0?dir[0]:dir[1]}`;
+}
+function fmtDMS(v,dir){ return fmtCoord(v,dir); }
+function clamp(v,min,max){ return Math.max(min,Math.min(max,v)); }
+function screenAngle(){
+  const o=window.screen.orientation;
+  if(!o) return 0;
+  const a=o.angle;
+  return (a%360+360)%360;
+}
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem("sp_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sp_"+k,JSON.stringify(v))}catch(e){}}};
 const S={
