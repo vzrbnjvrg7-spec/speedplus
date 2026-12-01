@@ -172,9 +172,16 @@ a.btn{text-decoration:none;text-align:center;display:block;padding:8px 11px;}
 .banner{display:none;background:var(--card);border:1px solid var(--warn);color:var(--txt);border-radius:12px;padding:9px 12px;font-size:13px;gap:8px;align-items:center;}
 .banner.show{display:flex;}
 .overlay{
-  position:fixed;inset:0;z-index:50;background:rgba(5,8,12,.72);backdrop-filter:blur(8px);
+  position:fixed;inset:0;z-index:9999;background:rgba(5,8,12,.72);backdrop-filter:blur(8px);
   display:flex;align-items:center;justify-content:center;padding:20px;
+  pointer-events:all;
 }
+.debug-dot{
+  position:fixed;top:10px;right:10px;width:10px;height:10px;
+  background:red;border-radius:50%;z-index:10000;pointer-events:none;
+  animation:blink 1s infinite;
+}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
 .overlay.hidden{display:none;}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:24px 22px;max-width:360px;width:100%;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:14px;}
 .panel h1{margin:0;font-size:30px;letter-spacing:-.5px;}
@@ -214,7 +221,8 @@ a.btn{text-decoration:none;text-align:center;display:block;padding:8px 11px;}
 .btn.on,.icon-btn.on{border-color:var(--acc);color:var(--acc);}
 </style>
 </head>
-<body>
+<body onload="console.log('Body loaded')">
+<div id="debugDot" class="debug-dot"></div>
 <div id="onboard" class="overlay">
     <div class="panel">
       <h1>Speed<span class="plus">+</span> <span style="font-size:16px; opacity:.5; vertical-align:middle">v1.9</span></h1>
@@ -512,6 +520,12 @@ a.btn{text-decoration:none;text-align:center;display:block;padding:8px 11px;}
 </main>
 
 <script>
+// v2.0 Diagnostic: Global touch logger
+document.addEventListener("pointerdown", (e) => {
+  console.log("Touch detected at:", e.clientX, e.clientY);
+  // alert("Touch detected!"); // Uncomment this if console is not available
+}, true);
+
 "use strict";
 const $=id=>document.getElementById(id);
 const store={get(k,d){try{const v=localStorage.getItem("sp_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem("sp_"+k,JSON.stringify(v))}catch(e){}}};
