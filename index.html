@@ -1,4 +1,4 @@
-<!-- Speed+ v1.9 -->
+<!-- Speed+ v1.91 -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -225,7 +225,7 @@ a.btn{text-decoration:none;text-align:center;display:block;padding:8px 11px;}
 <div id="debugDot" class="debug-dot"></div>
 <div id="onboard" class="overlay">
     <div class="panel">
-      <h1>Speed<span class="plus">+</span> <span style="font-size:16px; opacity:.5; vertical-align:middle">v1.9</span></h1>
+      <h1>Speed<span class="plus">+</span> <span style="font-size:16px; opacity:.5; vertical-align:middle">v1.91</span></h1>
       <p>GPS speed, trip meters, odometer &amp; tilt. Pick a GPS mode first.</p>
       <div class="choice" id="sampleChoice">
         <button data-mode="basic"><span>Basic</span><small>Power saving · lower accuracy, ~1 Hz updates</small></button>
@@ -528,9 +528,9 @@ a.btn{text-decoration:none;text-align:center;display:block;padding:8px 11px;}
 "use strict";
 const MI=1609.344;
 const UNITS={
-  mph:{label:"MPH",conv:1},
-  kph:{label:"KPH",conv:1.609344},
-  ms:{label:"m/s",conv:3.6},
+  mph:{label:"MPH",conv:2.23694},
+  kph:{label:"KPH",conv:3.6},
+  ms:{label:"m/s",conv:1},
   c:{label:"% c",conv:299792458},
   mach:{label:"Mach",conv:343},
 };
@@ -610,7 +610,7 @@ function hdgUpdate(){ const g=S.gps, now=Date.now(); if(g.lat==null) return;
     if(Math.hypot(dx,dy)>=8){ const deg=Math.atan2(dx,dy)/R; 
       const el=els.get("hdgLetter"); if(el) el.textContent=HDG_DIRS[(((Math.round(deg/45))%8)+8)%8]; known=true; } }
   const hl=els.get("hdgLetter"); if(hl) hl.classList.toggle("dim",!known); }
-function onGps(p){ const c=p.coords; S.gps={lat:c.latitude,lon:c.longitude,acc:c.accuracy,alt:c.altitude,altAcc:c.altitudeAccuracy,speed:c.speed==null?0:Math.max(0,c.speed),heading:c.heading,ts:Date.now()}; hdgUpdate(); hideBanner(); tickTrip(Date.now()); tickVario(); }
+function onGps(p){ const c=p.coords; S.gps={lat:c.latitude,lon:c.longitude,acc:c.accuracy,alt:c.altitude,altAcc:c.altitudeAccuracy,speed:c.speed==null?0:Math.max(0,c.speed),heading:c.heading,ts:Date.now()}; console.log('GPS speed raw m/s:', S.gps.speed); hdgUpdate(); hideBanner(); tickTrip(Date.now()); tickVario(); }
 function onGpsErr(e){ showBanner(e.code===1?"Location permission denied — allow it in Settings → Safari → Location.":"Waiting for a GPS fix…"); }
 function showBanner(msg){ document.querySelectorAll(".gps-banner-msg").forEach(n=>n.textContent=msg); document.querySelectorAll(".gps-banner").forEach(b=>b.classList.add("show")); }
 function hideBanner(){ document.querySelectorAll(".gps-banner").forEach(b=>b.classList.remove("show")); }
@@ -727,7 +727,7 @@ function renderOdo(){ const str=Math.max(0,odoValue()).toFixed(1), ip=str.split(
 let dispSp=0;
 function renderSpeed(){ const g=S.gps, fresh=g.ts&&Date.now()-g.ts<4e3;
   const target=fresh?(g.speed||0):0;
-  dispSp+=(target-dispSp)*0.45; if(Math.abs(target-dispSp)<0.02) dispSp=target;
+  dispSp=target;
   const txt=fmtSpeed(dispSp,S.unit);
   document.querySelectorAll(".speed-val").forEach(n=>{ n.textContent=txt; n.classList.toggle("over",S.limitMps!=null&&dispSp>S.limitMps); });
   const others=S.unit==="mph"?["kph","ms"]:S.unit==="kph"?["mph","ms"]:S.unit==="ms"?["mph","kph"]:["mph","kph"];
