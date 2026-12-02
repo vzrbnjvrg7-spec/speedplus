@@ -1,4 +1,4 @@
-<!-- Speed+ v1.91 -->
+<!-- Speed+ v1.92 -->
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -179,7 +179,7 @@ a.btn{text-decoration:none;text-align:center;display:block;padding:8px 11px;}
 .debug-dot{
   position:fixed;top:10px;right:10px;width:10px;height:10px;
   background:red;border-radius:50%;z-index:10000;pointer-events:none;
-  animation:blink 1s infinite;
+  animation:none;
 }
 @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
 .overlay.hidden{display:none;}
@@ -222,10 +222,9 @@ a.btn{text-decoration:none;text-align:center;display:block;padding:8px 11px;}
 </style>
 </head>
 <body onload="console.log('Body loaded')">
-<div id="debugDot" class="debug-dot"></div>
 <div id="onboard" class="overlay">
     <div class="panel">
-      <h1>Speed<span class="plus">+</span> <span style="font-size:16px; opacity:.5; vertical-align:middle">v1.91</span></h1>
+      <h1>Speed<span class="plus">+</span> <span style="font-size:16px; opacity:.5; vertical-align:middle">v1.92</span></h1>
       <p>GPS speed, trip meters, odometer &amp; tilt. Pick a GPS mode first.</p>
       <div class="choice" id="sampleChoice">
         <button data-mode="basic"><span>Basic</span><small>Power saving · lower accuracy, ~1 Hz updates</small></button>
@@ -583,15 +582,18 @@ const els={
   get(id){ return this._cache[id] || (this._cache[id] = $(id)); },
   _cache:{}
 };
+const bindCache=new Map();
 function put(k,v){ 
   const el=els.get(k); 
   if(el) el.textContent=v; 
-  document.querySelectorAll('[data-bind="'+k+'"]').forEach(n=>n.textContent=v); 
+  let nodes=bindCache.get(k);
+  if(!nodes){ nodes=[...document.querySelectorAll('[data-bind="'+k+'"]')]; bindCache.set(k,nodes); }
+  nodes.forEach(n=>n.textContent=v); 
 }
 
 /* ---------- theme / unit / font prefs ---------- */
 function applyTheme(){ document.documentElement.dataset.theme=S.theme; $("themeBtn").textContent=S.theme==="dark"?"☀️":"🌙"; }
-function applyUnit(){ $("unitSel").value=S.unit; document.querySelectorAll(".speed-unit-lbl").forEach(n=>n.textContent=UNITS[S.unit].label); $("odoLabel").textContent=S.unit==="mph"?"miles":"km"; buildOdo(); updateLimitBtns(); }
+function applyUnit(){ $("unitSel").value=S.unit; const lbl=UNITS[S.unit].label; document.querySelectorAll(".speed-unit-lbl").forEach(n=>n.textContent=lbl); $("odoLabel").textContent=S.unit==="mph"?"miles":"km"; buildOdo(); updateLimitBtns(); }
 function applyFont(){ document.documentElement.style.setProperty("--font-scale",S.fontScale); } // readout sizes are clamp() × this var
 function applyCoordFmt(){ document.querySelectorAll(".coord-fmt-btn").forEach(b=>b.textContent=S.coordFmt==="dd"?"DMS":"DEC"); }
 /* ---------- geolocation ---------- */
@@ -610,7 +612,7 @@ function hdgUpdate(){ const g=S.gps, now=Date.now(); if(g.lat==null) return;
     if(Math.hypot(dx,dy)>=8){ const deg=Math.atan2(dx,dy)/R; 
       const el=els.get("hdgLetter"); if(el) el.textContent=HDG_DIRS[(((Math.round(deg/45))%8)+8)%8]; known=true; } }
   const hl=els.get("hdgLetter"); if(hl) hl.classList.toggle("dim",!known); }
-function onGps(p){ const c=p.coords; S.gps={lat:c.latitude,lon:c.longitude,acc:c.accuracy,alt:c.altitude,altAcc:c.altitudeAccuracy,speed:c.speed==null?0:Math.max(0,c.speed),heading:c.heading,ts:Date.now()}; console.log('GPS speed raw m/s:', S.gps.speed); hdgUpdate(); hideBanner(); tickTrip(Date.now()); tickVario(); }
+function onGps(p){ const c=p.coords; S.gps={lat:c.latitude,lon:c.longitude,acc:c.accuracy,alt:c.altitude,altAcc:c.altitudeAccuracy,speed:c.speed==null?0:Math.max(0,c.speed),heading:c.heading,ts:p.timestamp||Date.now()}; hdgUpdate(); hideBanner(); tickTrip(Date.now()); tickVario(); }
 function onGpsErr(e){ showBanner(e.code===1?"Location permission denied — allow it in Settings → Safari → Location.":"Waiting for a GPS fix…"); }
 function showBanner(msg){ document.querySelectorAll(".gps-banner-msg").forEach(n=>n.textContent=msg); document.querySelectorAll(".gps-banner").forEach(b=>b.classList.add("show")); }
 function hideBanner(){ document.querySelectorAll(".gps-banner").forEach(b=>b.classList.remove("show")); }
@@ -694,20 +696,19 @@ async function enableSensors(){ const DOE=window.DeviceOrientationEvent;
   $("sensorBtn").classList.add("hidden"); return true; }
 /* ---------- odometer digit strips ---------- */
 let odoLen=-1;
-const odoValue=()=>(S.odoBase+S.odoAcc)/(S.unit==="mph"?MI:1e3);
-function buildOdo(){ const str=Math.max(0,odoValue()).toFixed(1), ip=str.split(".")[0];
+const odoMeters=()=>S.odoBase+S.odoAcc;
+const odoValue=()=>odoMeters();
+function fmtOdo(m){ const v=S.unit==="mph"?m/MI:m/1e3; return v.toFixed(1); }
+function buildOdo(){ const str=fmtOdo(odoMeters()), ip=str.split(".")[0];
   if(ip.length===odoLen){ renderOdo(); return; } odoLen=ip.length;
+  const container=$("odoDigits"); container.innerHTML="";
   const frag=document.createDocumentFragment();
   for(let i=0;i<ip.length;i++){
     const dig=document.createElement("div");
     dig.className="odo-digit";
     const strip=document.createElement("div");
     strip.className="odo-strip";
-    [0,1,2,3,4,5,6,7,8,9].forEach(n=>{
-      const s=document.createElement("span");
-      s.textContent=n;
-      strip.appendChild(s);
-    });
+    for(let n=0;n<10;n++){ const s=document.createElement("span"); s.textContent=n; strip.appendChild(s); }
     dig.appendChild(strip);
     frag.appendChild(dig);
   }
@@ -716,8 +717,8 @@ function buildOdo(){ const str=Math.max(0,odoValue()).toFixed(1), ip=str.split("
   frac.id="odoFrac";
   frac.textContent=".0";
   frag.appendChild(frac);
-  $("odoDigits").appendChild(frag); }
-function renderOdo(){ const str=Math.max(0,odoValue()).toFixed(1), ip=str.split(".")[0];
+  container.appendChild(frag); }
+function renderOdo(){ const str=fmtOdo(odoMeters()), ip=str.split(".")[0];
   if(ip.length!==odoLen){ buildOdo(); return; }
   const strips=$("odoDigits").querySelectorAll(".odo-strip");
   for(let i=0;i<strips.length;i++){ const d=ip.charCodeAt(i)-48; strips[i].style.transform=`translateY(${-d*1.05}em)`; }
@@ -725,11 +726,16 @@ function renderOdo(){ const str=Math.max(0,odoValue()).toFixed(1), ip=str.split(
 
 /* ---------- rendering ---------- */
 let dispSp=0;
-function renderSpeed(){ const g=S.gps, fresh=g.ts&&Date.now()-g.ts<4e3;
-  const target=fresh?(g.speed||0):0;
-  dispSp=target;
+let lastSp=0;
+function renderSpeed(){ const g=S.gps, fresh=g.ts&&Date.now()-g.ts<5e3;
+  const target=fresh?(g.speed||0):null;
+  const sp = target!==null ? target : lastSp;
+  // light EMA for visual stability, no lag masking
+  dispSp = dispSp===0 ? sp : dispSp*0.7 + sp*0.3;
+  lastSp = sp;
   const txt=fmtSpeed(dispSp,S.unit);
-  document.querySelectorAll(".speed-val").forEach(n=>{ n.textContent=txt; n.classList.toggle("over",S.limitMps!=null&&dispSp>S.limitMps); });
+  const speedVals=[...document.querySelectorAll(".speed-val")];
+  speedVals.forEach(n=>{ n.textContent=txt; n.classList.toggle("over",S.limitMps!=null&&dispSp>S.limitMps); });
   const others=S.unit==="mph"?["kph","ms"]:S.unit==="kph"?["mph","ms"]:S.unit==="ms"?["mph","kph"]:["mph","kph"];
   
   const subFrag=document.createDocumentFragment();
@@ -745,7 +751,9 @@ function renderSpeed(){ const g=S.gps, fresh=g.ts&&Date.now()-g.ts<4e3;
     b.textContent=" +"+fmtSpeed(dispSp-S.limitMps,S.unit)+" "+UNITS[S.unit].label+" over";
     subFrag.appendChild(b);
   }
-  document.querySelectorAll(".speed-sub-box").forEach(n=>{ n.textContent=""; n.appendChild(subFrag.cloneNode(true)); }); }
+  const subBoxes=[...document.querySelectorAll(".speed-sub-box")];
+  const html=subFrag.innerHTML;
+  subBoxes.forEach(n=>{ n.textContent=""; n.innerHTML=html; }); }
 function renderLocation(){ const g=S.gps;
   if(g.lat==null){ put("latVal","—"); put("lonVal","—"); return; }
   put("latVal",fmtCoord(g.lat,["N","S"])); put("lonVal",fmtCoord(g.lon,["E","W"]));
@@ -829,14 +837,21 @@ function beep(freq,gain,dur,force){ if(S.muted&&!force) return; buzz(dur*1000);
   g.gain.exponentialRampToValueAtTime(0.001,t+dur);
   o.connect(g).connect(audioCtx.destination); o.start(t); o.stop(t+dur+0.02); }
 let nextBeep=0;
-setInterval(()=>{ const v=S.vario, now=performance.now();
-  if(!audioCtx){ nextBeep=now; return; }
-  if(v.alarm){ while(now>=nextBeep){ beep(880,0.25,0.12); nextBeep+=150; } return; } // alarm: fast + loud, sounds on any page (safety), silenced only by MUTE
-  if(!v.on||page!==5){ nextBeep=now; return; } // normal beeps: only while the vario page (6) is showing
-  const vs=v.vs; if(Math.abs(vs)<0.15){ nextBeep=Math.max(nextBeep,now); return; } // deadband
-  const rate=vs>0?Math.min(5.5,0.8+vs*1.6):Math.min(4,0.5+(-vs)*1.2);
-  const gain=0.08+Math.min(Math.abs(vs),3)*0.02; // subtle, grows with magnitude
-  while(now>=nextBeep){ beep(vs>0?740:300,gain,vs>0?0.12:0.09); nextBeep+=1000/rate; } },100);
+let beepTimer=null;
+function startBeepTimer(){
+  if(beepTimer) return;
+  beepTimer=setInterval(()=>{ const v=S.vario, now=performance.now();
+    if(!audioCtx){ nextBeep=now; return; }
+    if(v.alarm){ while(now>=nextBeep){ beep(880,0.25,0.12); nextBeep+=150; } return; }
+    if(!v.on||page!==5){ nextBeep=now; return; }
+    const vs=v.vs; if(Math.abs(vs)<0.15){ nextBeep=Math.max(nextBeep,now); return; }
+    const rate=vs>0?Math.min(5.5,0.8+vs*1.6):Math.min(4,0.5+(-vs)*1.2);
+    const gain=0.08+Math.min(Math.abs(vs),3)*0.02;
+    while(now>=nextBeep){ beep(vs>0?740:300,gain,vs>0?0.12:0.09); nextBeep+=1000/rate; }
+  },100);
+}
+function stopBeepTimer(){ if(beepTimer){ clearInterval(beepTimer); beepTimer=null; } }
+startBeepTimer();
 $("varioToggleBtn").onclick=()=>{ S.vario.on=!S.vario.on; store.set("varioOn",S.vario.on);
   if(S.vario.on) ensureAudio(); // iOS: AudioContext must start inside a user gesture
   $("varioToggleBtn").textContent="Beeps: "+(S.vario.on?"On":"Off");
@@ -856,11 +871,13 @@ $("varioMuteBtn").onclick=()=>{ S.muted=!S.muted; if(!S.muted) ensureAudio(); //
 $("varioVol").oninput=e=>{ S.vario.vol=+e.target.value; store.set("varioVol",S.vario.vol); };
 
 /* ---------- fall watch: free-fall (weightlessness) via accelerometer ---------- */
-let fallLog=store.get("fallLog",[]), lastMotionTs=0, lastFallBeep=0;
+let fallLog=store.get("fallLog",[]), lastMotionTs=0, lastFallBeep=0, lastMotionHandle=0;
 function onMotion(e){ const a=e.accelerationIncludingGravity||e.acceleration; if(!a) return;
+  const now=e.timeStamp;
+  // throttle to ~60 Hz to avoid hammering the main thread
+  if(now-lastMotionHandle<16){ return; } lastMotionHandle=now;
   const m=Math.sqrt((a.x||0)**2+(a.y||0)**2+(a.z||0)**2); // |g| ≈ 9.81 at rest, → 0 in free fall
-  const f=S.fall, now=e.timeStamp; // ms since page load (monotonic)
-  if(f.state==="idle"){
+  const f=S.fall;
     if(m<3.5){ f.lowT=f.lowT||now;
       if(now-f.lowT>=600){ f.state="falling"; f.t0=now; f.vEst=0; f.dEst=0; f.noImpact=false; lastMotionTs=now;
         forceAudio(); // fall alarm must sound even if MUTE is on / silent switch — arm playback channel now
