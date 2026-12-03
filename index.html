@@ -878,6 +878,7 @@ function onMotion(e){ const a=e.accelerationIncludingGravity||e.acceleration; if
   if(now-lastMotionHandle<16){ return; } lastMotionHandle=now;
   const m=Math.sqrt((a.x||0)**2+(a.y||0)**2+(a.z||0)**2); // |g| ≈ 9.81 at rest, → 0 in free fall
   const f=S.fall;
+  if(f.state==="idle"){
     if(m<3.5){ f.lowT=f.lowT||now;
       if(now-f.lowT>=600){ f.state="falling"; f.t0=now; f.vEst=0; f.dEst=0; f.noImpact=false; lastMotionTs=now;
         forceAudio(); // fall alarm must sound even if MUTE is on / silent switch — arm playback channel now
@@ -895,7 +896,8 @@ function onMotion(e){ const a=e.accelerationIncludingGravity||e.acceleration; if
         fallTag("Impact","warn"); renderFallLast(); showFallAlert(ev,false); } }
     else f.highT=0;
     if(!f.noImpact&&now-f.t0>12e3){ f.noImpact=true; showFallAlert(null,true); } // still falling after 12 s
-  }}
+  }
+}
 function fallTag(txt,cls){ put("fallState",txt);
   document.querySelectorAll('[data-bind="fallState"]').forEach(n=>{ n.classList.remove("ok","warn","bad"); if(cls) n.classList.add(cls); }); }
 function renderFallLast(){ const ev=S.fall.lastEvent;
